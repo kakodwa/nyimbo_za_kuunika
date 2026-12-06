@@ -5,10 +5,13 @@ import '../providers/hymn_provider.dart';
 import '../providers/theme_provider.dart';
 import '../widgets/hymn_tile.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/promo_banner_carousel.dart';
+import '../services/update_service.dart';
 import '../utils/app_theme.dart';
 import 'index_screen.dart';
 import 'choruses_screen.dart';
 import 'favorites_screen.dart';
+import 'community_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -26,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    UpdateService.checkForImmediateUpdate();
     _scrollController.addListener(() {
       if (_scrollController.position.userScrollDirection == ScrollDirection.reverse) {
         if (_isBottomBarVisible) {
@@ -50,10 +54,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final hymnProvider = Provider.of<HymnProvider>(context);
     final themeProvider = Provider.of<ThemeProvider>(context);
+    final bool showBanner = hymnProvider.searchQuery.isEmpty;
 
-    // List of tab views including Favorites
     final pages = [
-      // TAB 0: Main Hymns List
       Column(
         children: [
           Padding(
@@ -89,24 +92,28 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? const Center(child: Text("Palibe nyimbo yomwe yapezeka."))
                     : ListView.builder(
                         controller: _scrollController,
-                        padding: const EdgeInsets.only(bottom: 80),
-                        itemCount: hymnProvider.filteredHymns.length,
+                        padding: const EdgeInsets.only(top: 4, bottom: 80),
+                        itemCount: hymnProvider.filteredHymns.length + (showBanner ? 1 : 0),
                         itemBuilder: (context, index) {
-                          return HymnTile(hymn: hymnProvider.filteredHymns[index]);
+                          if (showBanner && index == 0) {
+                            return const Padding(
+                              padding: EdgeInsets.only(bottom: 8),
+                              child: PromoBannerCarousel(
+                                key: PageStorageKey('home_promo_banner'),
+                              ),
+                            );
+                          }
+                          final hymnIndex = showBanner ? index - 1 : index;
+                          return HymnTile(hymn: hymnProvider.filteredHymns[hymnIndex]);
                         },
                       ),
           ),
         ],
       ),
-
-      // TAB 1: Alphabetical Index
       IndexScreen(scrollController: _scrollController),
-
-      // TAB 2: Choruses
       ChorusesScreen(scrollController: _scrollController),
-
-      // TAB 3: Favorites / Zokondedwa Screen
       FavoritesScreen(scrollController: _scrollController),
+      CommunityScreen(scrollController: _scrollController),
     ];
 
     return Scaffold(
@@ -147,7 +154,6 @@ class _HomeScreenState extends State<HomeScreen> {
       drawer: const AppDrawer(),
       body: Column(
         children: [
-          // Subtitle Banner
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
@@ -167,8 +173,6 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(child: pages[_currentIndex]),
         ],
       ),
-
-      // Animated Bottom Navigation Bar
       bottomNavigationBar: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         curve: Curves.fastOutSlowIn,
@@ -195,6 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   elevation: 0,
                   backgroundColor: Colors.transparent,
                   selectedIndex: _currentIndex,
+                  labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
                   indicatorColor: AppTheme.zecGold.withOpacity(0.25),
                   onDestinationSelected: (idx) {
                     setState(() {
@@ -206,22 +211,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     NavigationDestination(
                       icon: Icon(Icons.library_books_outlined),
                       selectedIcon: Icon(Icons.library_books, color: AppTheme.zecBlue),
-                      label: 'Nyimbo',
+                      label: 'Hymns',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.sort_by_alpha_outlined),
                       selectedIcon: Icon(Icons.sort_by_alpha, color: AppTheme.zecBlue),
-                      label: 'Ndandanda',
+                      label: 'Index',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.music_note_outlined),
                       selectedIcon: Icon(Icons.music_note, color: AppTheme.zecBlue),
-                      label: 'Makorasi',
+                      label: 'Choruses',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.favorite_border_rounded),
                       selectedIcon: Icon(Icons.favorite_rounded, color: Colors.redAccent),
-                      label: 'Zokondedwa',
+                      label: 'Favorites',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.mic_none_rounded),
+                      selectedIcon: Icon(Icons.mic_rounded, color: AppTheme.zecBlue),
+                      label: 'Community',
                     ),
                   ],
                 ),

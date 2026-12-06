@@ -4,8 +4,10 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AnalyticsService {
-  // Replace with your live Django server domain or IP address
-  static const String serverUrl = "https://kuunika.malatrade.com/api/track-activity/";
+ 
+
+  static const String baseUrl = "https://kuunika.malatrade.com";
+  static const String serverUrl = "$baseUrl/api/track-activity/";
 
   /// Returns a persistent unique UUID for this installation
   static Future<String> _getOrCreateDeviceId(SharedPreferences prefs) async {
@@ -23,12 +25,10 @@ class AnalyticsService {
   static Future<void> logAppLaunch() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // Increment pending unsynced launch count
     int unsyncedLaunches = prefs.getInt('unsynced_launch_count') ?? 0;
     unsyncedLaunches += 1;
     await prefs.setInt('unsynced_launch_count', unsyncedLaunches);
 
-    // Try to send to Django
     await syncPendingTelemetry();
   }
 
@@ -55,7 +55,6 @@ class AnalyticsService {
           .timeout(const Duration(seconds: 8));
 
       if (response.statusCode == 200) {
-        // Reset unsynced count back to 0 upon successful confirmation
         await prefs.setInt('unsynced_launch_count', 0);
       }
     } catch (_) {

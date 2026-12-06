@@ -3,7 +3,8 @@ import 'package:provider/provider.dart';
 import 'providers/hymn_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/settings_provider.dart';
-import 'screens/splash_screen.dart'; // <--- Tizawonjezera pulogalamu ya SplashScreen
+import 'providers/recording_provider.dart';
+import 'screens/splash_screen.dart';
 import 'utils/app_theme.dart';
 
 void main() {
@@ -14,6 +15,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()),
         ChangeNotifierProvider(create: (_) => HymnProvider()),
+        ChangeNotifierProvider(create: (_) => RecordingProvider()),
       ],
       child: const NyimboZaKuunikaApp(),
     ),
@@ -33,7 +35,7 @@ class NyimboZaKuunikaApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeProvider.themeMode,
-      home: const SplashScreen(), // <--- Yayambira pa Splash Screen pano
+      home: const SplashScreen(),
     );
   }
 }

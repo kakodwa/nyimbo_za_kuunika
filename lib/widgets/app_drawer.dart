@@ -1,7 +1,12 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import '../utils/app_theme.dart';
 import '../providers/theme_provider.dart';
+import '../providers/settings_provider.dart';
+import '../services/analytics_service.dart';
+import '../screens/auth_screen.dart';
 
 class AppDrawer extends StatelessWidget {
   const AppDrawer({Key? key}) : super(key: key);
@@ -67,6 +72,93 @@ class AppDrawer extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
+                // --- SINGER ACCOUNT, MEMBERSHIP STATUS & DELETE ACCOUNT ---
+                Consumer<SettingsProvider>(
+                  builder: (context, settings, _) {
+                    if (settings.isLoggedIn) {
+                      return Column(
+                        children: [
+                          ListTile(
+                            leading: const Icon(Icons.account_circle, color: AppTheme.zecBlue),
+                            title: Text(
+                              settings.displayName ?? 'Signed In Singer',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            subtitle: const Text('Tap to Sign Out'),
+                            trailing: const Icon(Icons.logout, color: Colors.redAccent),
+                            onTap: () async {
+                              await settings.clearAuthSession();
+                              if (context.mounted) {
+                                Navigator.pop(context);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Signed out successfully.')),
+                                );
+                              }
+                            },
+                          ),
+                          ListTile(
+                            leading: Icon(
+                              settings.isSubscribed ? Icons.verified_rounded : Icons.info_outline_rounded,
+                              color: settings.isSubscribed ? Colors.green : Colors.grey,
+                            ),
+                            title: Text(
+                              settings.isSubscribed
+                                  ? 'Choir & Community Pass: Active'
+                                  : 'Choir & Community Pass: Inactive',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            subtitle: const Text('Tap to refresh membership status'),
+                            trailing: const Icon(Icons.refresh, color: AppTheme.zecBlue),
+                            onTap: () async {
+                              await settings.refreshSubscriptionStatus();
+                              if (context.mounted) {
+                                Navigator.pop(context);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      settings.isSubscribed
+                                          ? 'Choir & Community Pass is active.'
+                                          : 'Membership status refreshed: Inactive.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.delete_forever_outlined, color: Colors.redAccent),
+                            title: const Text(
+                              'Delete Account',
+                              style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: const Text('Permanently erase account & recordings'),
+                            onTap: () {
+                              Navigator.pop(context);
+                              _confirmDeleteAccount(context, settings);
+                            },
+                          ),
+                        ],
+                      );
+                    }
+                    return ListTile(
+                      leading: const Icon(Icons.login_rounded, color: AppTheme.zecBlue),
+                      title: const Text(
+                        'Sign In / Register',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: const Text('Access your choir & community account'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const AuthScreen()),
+                        );
+                      },
+                    );
+                  },
+                ),
+                const Divider(),
+
                 ListTile(
                   leading: const Icon(Icons.info_outline, color: AppTheme.zecBlue),
                   title: const Text('About App'),
@@ -144,6 +236,78 @@ class AppDrawer extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // --- DELETE ACCOUNT CONFIRMATION ---
+  void _confirmDeleteAccount(BuildContext context, SettingsProvider settings) {
+    bool isDeleting = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
+                SizedBox(width: 8),
+                Text('Delete Account?', style: TextStyle(fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: const Text(
+              'This will permanently delete your singer profile, recordings, likes, and membership history. This action cannot be undone.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: isDeleting ? null : () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+                onPressed: isDeleting
+                    ? null
+                    : () async {
+                        setDialogState(() => isDeleting = true);
+                        try {
+                          final res = await http.delete(
+                            Uri.parse('${AnalyticsService.baseUrl}/api/auth/delete-account/'),
+                            headers: {'Authorization': 'Token ${settings.authToken}'},
+                          );
+                          if (res.statusCode == 200 || res.statusCode == 204) {
+                            await settings.clearAuthSession();
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Your account has been permanently deleted.')),
+                              );
+                            }
+                          } else {
+                            final data = jsonDecode(res.body);
+                            throw Exception(data['error'] ?? 'Could not delete account');
+                          }
+                        } catch (e) {
+                          setDialogState(() => isDeleting = false);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
+                            );
+                          }
+                        }
+                      },
+                child: isDeleting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      )
+                    : const Text('Delete Forever', style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -233,18 +397,18 @@ class AppDrawer extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'This app is provided 100% free of charge to the church.',
+                'The written hymnbook is provided 100% free of charge to the church.',
               ),
               const SizedBox(height: 10),
               const Text(
-                'Your voluntary financial support helps us to:',
+                'Your support helps us to:',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
               const Text('• Publish & renew the app on Google Play Store'),
-              const Text('• Maintain app performance & fix bugs'),
+              const Text('• Maintain audio hosting & server performance'),
               const Text('• Add new improvements & features'),
-              const Text('• Keep the app free for everyone'),
+              const Text('• Keep the written hymnbook free for everyone'),
               const SizedBox(height: 16),
               Container(
                 width: double.infinity,
@@ -353,22 +517,28 @@ class AppDrawer extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '1. Data Collection:',
+                '1. Offline Hymnbook:',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              Text('This app does NOT collect, store, or share any personal user data or track your location.'),
+              Text('Reading hymns, favorite hymns, and font preferences work 100% offline and are stored locally on your device.'),
               SizedBox(height: 10),
               Text(
-                '2. Offline Storage:',
+                '2. Community Recordings & Accounts:',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              Text('All preferences, favorite hymns, and settings are saved locally on your device only.'),
+              Text('If you create an account to record or listen to hymns, your chosen display name, congregation, username, and submitted voice recordings are stored securely and reviewed by moderators before public display.'),
               SizedBox(height: 10),
               Text(
-                '3. Internet Access:',
+                '3. Membership Status:',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              Text('The app functions completely offline and does not require an active internet connection to read hymns.'),
+              Text('We only store account membership validity dates to enable Choir & Community features.'),
+              SizedBox(height: 10),
+              Text(
+                '4. Microphone Usage:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Text('Microphone access is only requested when you explicitly tap Record to sing a hymn.'),
             ],
           ),
         ),

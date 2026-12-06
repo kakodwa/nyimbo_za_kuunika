@@ -2,7 +2,7 @@ name: nyimbo_za_kuunika
 description: "A new Flutter project."
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.0.0+1
+version: 1.0.0+3
 
 environment:
   sdk: ^3.11.5
@@ -14,7 +14,15 @@ dependencies:
   shared_preferences: ^2.2.2
   wakelock_plus: ^1.1.4
   cupertino_icons: ^1.0.8
-  http: ^1.2.0
+
+  # Community Hymn Recordings packages
+  http: ^1.6.0
+  record: 6.2.1
+  just_audio: ^0.10.6
+  path_provider: ^2.1.6
+  url_launcher: ^6.3.3
+
+  in_app_update: 4.2.5
 
 dev_dependencies:
   flutter_test:
